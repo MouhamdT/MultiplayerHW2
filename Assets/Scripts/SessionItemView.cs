@@ -13,7 +13,7 @@ public class SessionItemView : MonoBehaviour
 
     public void Setup(SessionInfo session, Action<string> onJoin)
     {
-        nameText.text = session.Name;
+        nameText.text = LobbyManager.GetRoomDisplayName(session.Name);
         playerCountText.text = $"{session.PlayerCount}/{session.MaxPlayers}";
 
         //cant join a closed or full room

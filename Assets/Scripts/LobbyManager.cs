@@ -16,6 +16,7 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
     [Header("Network")]
     [SerializeField] private RunnerReferences runnerPrefab;
     [SerializeField] private int gameSceneBuildIndex = 1;
+    [SerializeField] private PlayerInfo playerInfoPrefab;
 
     [Header("Panels")]
     [SerializeField] private GameObject menuPanel;
@@ -24,6 +25,7 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
     [SerializeField] private TMP_Text statusText;
 
     [Header("Menu Panel")]
+    [SerializeField] private TMP_InputField nicknameInput;
     [SerializeField] private TMP_InputField lobbyNameInput;
     [SerializeField] private Button joinLobbyButton;
 
@@ -43,6 +45,7 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
 
     private RunnerReferences currentRunner;
     private string currentLobbyName;
+    private string nickname;
     private readonly List<SessionItemView> sessionItems = new List<SessionItemView>();
 
     //put the buttons and start on the main menu
@@ -53,6 +56,7 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
         leaveLobbyButton.onClick.AddListener(OnLeaveLobbyClicked);
         startGameButton.onClick.AddListener(OnStartGameClicked);
         leaveRoomButton.onClick.AddListener(OnLeaveRoomClicked);
+        PlayerInfo.OnAnyInfoChanged += OnPlayerInfoChanged;
 
         SetStatus(string.Empty);
         ShowPanel(menuPanel);
@@ -60,6 +64,8 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
 
     private void OnDestroy()
     {
+        PlayerInfo.OnAnyInfoChanged -= OnPlayerInfoChanged;
+
         //runner lives alonger life than the lobby manager
         if (currentRunner != null)
         {
@@ -70,6 +76,13 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
 
     private async void OnJoinLobbyClicked()
     {
+        nickname = nicknameInput.text.Trim();
+        if (string.IsNullOrEmpty(nickname))
+        {
+            SetStatus("Please enter a nickname");
+            return;
+        }
+
         string lobbyName = lobbyNameInput.text.Trim();
         if (string.IsNullOrEmpty(lobbyName))
         {
@@ -90,7 +103,8 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
             return;
         }
 
-        JoinRoom(roomName);
+        //room names are global in photon so we put the lobby name in front, otherwise the same room name in another lobby joins the same room
+        JoinRoom($"{currentLobbyName}/{roomName}");
     }
 
     private async void OnLeaveLobbyClicked()
@@ -157,7 +171,7 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
     private async void JoinRoom(string roomName)
     {
         SetBusy(true);
-        SetStatus($"Joining room '{roomName}'...");
+        SetStatus($"Joining room '{GetRoomDisplayName(roomName)}'...");
 
         StartGameArgs args = new StartGameArgs
         {
@@ -179,6 +193,26 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
             SetStatus(error);
             return;
         }
+
+        //wait a bit until we got the player info of everyone already in the room
+        NetworkRunner runner = currentRunner.Runner;
+        for (int i = 0; i < 30 && PlayerInfo.All.Count < CountPlayers(runner) - 1; i++)
+        {
+            await Task.Delay(100);
+        }
+
+        if (PlayerInfo.IsNicknameTaken(nickname))
+        {
+            await ShutdownRunner();
+            ShowPanel(menuPanel);
+            SetBusy(false);
+            SetStatus($"The nickname '{nickname}' is already taken in this room, pick another one");
+            return;
+        }
+
+        //spawn our player info so everyone sees our nickname
+        PlayerInfo info = runner.Spawn(playerInfoPrefab);
+        info.Nickname = nickname;
 
         SetBusy(false);
         SetStatus(string.Empty);
@@ -210,7 +244,7 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
         int playerCount = 0;
         foreach (PlayerRef player in runner.ActivePlayers)
         {
-            players.Append($"Player {player.PlayerId}");
+            players.Append(PlayerInfo.GetNickname(player));
             if (player == runner.LocalPlayer)
             {
                 players.Append(" (You)");
@@ -219,9 +253,34 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
             playerCount++;
         }
 
-        roomTitleText.text = $"Room: {runner.SessionInfo.Name} ({playerCount}/{MaxPlayers})";
+        roomTitleText.text = $"Room: {GetRoomDisplayName(runner.SessionInfo.Name)} ({playerCount}/{MaxPlayers})";
         playerListText.text = players.ToString();
         startGameButton.gameObject.SetActive(runner.IsSharedModeMasterClient);
+    }
+
+    private int CountPlayers(NetworkRunner runner)
+    {
+        int count = 0;
+        foreach (PlayerRef player in runner.ActivePlayers)
+        {
+            count++;
+        }
+        return count;
+    }
+
+    //the real room name is "lobby/room", we only show the room part
+    public static string GetRoomDisplayName(string sessionName)
+    {
+        int slash = sessionName.IndexOf('/');
+        return slash >= 0 ? sessionName.Substring(slash + 1) : sessionName;
+    }
+
+    private void OnPlayerInfoChanged()
+    {
+        if (currentRunner != null && roomPanel.activeSelf)
+        {
+            UpdateRoomPanel();
+        }
     }
 
     private void ClearSessionList()
