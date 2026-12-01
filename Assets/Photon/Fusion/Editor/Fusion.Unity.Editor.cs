@@ -15437,6 +15437,11 @@ namespace Fusion.Editor {
 
       var manifest = Path.Combine(Path.GetDirectoryName(Application.dataPath) ?? string.Empty, PackagesDir, ManifestFile);
 
+      //mppm virtual players have no Packages/manifest.json so skip the installer there
+      if (!File.Exists(manifest)) {
+        return;
+      }
+
       if (File.ReadAllText(manifest).Contains(PackageToSearch)) {
         UpdateDefinesForAllTargets();
       } else {

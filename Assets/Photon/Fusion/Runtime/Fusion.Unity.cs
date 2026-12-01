@@ -2163,11 +2163,14 @@ namespace Fusion {
           var json = File.ReadAllText(file);
           var message = JsonUtility.FromJson<CommandWrapper>(json);
           FusionEditorLog.TraceMppm($"Received persistent command {message.Data}");
-          message.Data.ExecuteAsync().ContinueWith(t => {
-            if (t.IsFaulted) {
-              FusionEditorLog.Error($"Error while handling persistent MPPM message {message.Data.GetType().FullName}: {t.Exception}");
-            }
-          });
+          //unity 6.6 blocks RegisterCustomDependency during import so run it after the import is done
+          UnityEditor.EditorApplication.delayCall += () => {
+            message.Data.ExecuteAsync().ContinueWith(t => {
+              if (t.IsFaulted) {
+                FusionEditorLog.Error($"Error while handling persistent MPPM message {message.Data.GetType().FullName}: {t.Exception}");
+              }
+            });
+          };
         }
       }
     }
