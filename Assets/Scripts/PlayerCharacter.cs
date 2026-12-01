@@ -44,7 +44,7 @@ public class PlayerCharacter : NetworkBehaviour
     public override void FixedUpdateNetwork()
     {
         //only the owner moves his character, everyone else gets it from the NetworkTransform
-        if (!HasStateAuthority)
+        if (!HasStateAuthority || ChatUI.IsTyping)
         {
             return;
         }
@@ -92,7 +92,10 @@ public class PlayerCharacter : NetworkBehaviour
 
     private void UpdateLook()
     {
-        body.color = Colors[Mathf.Clamp(CharacterIndex, 0, Colors.Length - 1)];
+        //the name gets the same unique color as the body
+        Color color = Colors[Mathf.Clamp(CharacterIndex, 0, Colors.Length - 1)];
+        body.color = color;
+        nameLabel.color = color;
         nameLabel.text = PlayerInfo.GetNickname(Object.StateAuthority);
     }
 }

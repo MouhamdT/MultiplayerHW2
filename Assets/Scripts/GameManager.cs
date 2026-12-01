@@ -43,6 +43,22 @@ public class GameManager : NetworkBehaviour, IPlayerLeft, IStateAuthorityChanged
         return false;
     }
 
+    //each character has its own color so the color is unique per player, white if he didnt pick yet
+    public Color GetPlayerColor(PlayerRef player)
+    {
+        if (IsReady)
+        {
+            for (int i = 0; i < CharacterCount; i++)
+            {
+                if (TakenBy[i] == player)
+                {
+                    return PlayerCharacter.Colors[i];
+                }
+            }
+        }
+        return Color.white;
+    }
+
     //step 1: a player asks the master for a character
     [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
     private void RPC_RequestCharacter(int index, RpcInfo info = default)

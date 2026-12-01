@@ -145,6 +145,8 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
         SetBusy(true);
         SetStatus($"Joining lobby '{lobbyName}'...");
 
+        //clear the old list before joining, photon sends the room list right after we join
+        ClearSessionList();
         currentRunner = Instantiate(runnerPrefab);
         currentRunner.Runner.AddCallbacks(this);
 
@@ -162,7 +164,6 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
         currentLobbyName = lobbyName;
         lobbyTitleText.text = $"Lobby: {lobbyName}";
         roomNameInput.text = string.Empty;
-        ClearSessionList();
         SetStatus(string.Empty);
         ShowPanel(lobbyPanel);
     }
