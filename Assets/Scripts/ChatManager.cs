@@ -19,6 +19,11 @@ public class ChatManager : NetworkBehaviour
         OnReady?.Invoke();
     }
 
+    public override void Despawned(NetworkRunner runner, bool hasState)
+    {
+        IsReady = false;
+    }
+
     public void SendToAll(string message)
     {
         RPC_SendToAll(message);

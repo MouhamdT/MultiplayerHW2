@@ -180,7 +180,9 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
             SessionName = roomName,
             PlayerCount = MaxPlayers,
             CustomLobbyName = currentLobbyName,
-            SceneManager = currentRunner.SceneManager
+            SceneManager = currentRunner.SceneManager,
+            //tell photon the room starts in this scene, it takes over the scene thats already open
+            Scene = SceneRef.FromIndex(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex)
         };
 
         StartGameResult result = await currentRunner.Runner.StartGame(args);

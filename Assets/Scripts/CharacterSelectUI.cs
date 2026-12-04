@@ -34,10 +34,15 @@ public class CharacterSelectUI : MonoBehaviour
 
     private void OnDestroy()
     {
-        gameManager.OnTakenChanged -= Refresh;
-        gameManager.OnCharacterApproved -= OnApproved;
-        gameManager.OnCharacterDenied -= OnDenied;
         PlayerInfo.OnAnyInfoChanged -= Refresh;
+
+        //photon destroys the game manager first when the session closes
+        if (gameManager != null)
+        {
+            gameManager.OnTakenChanged -= Refresh;
+            gameManager.OnCharacterApproved -= OnApproved;
+            gameManager.OnCharacterDenied -= OnDenied;
+        }
     }
 
     private void OnCharacterClicked(int index)

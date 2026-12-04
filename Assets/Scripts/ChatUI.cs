@@ -47,10 +47,15 @@ public class ChatUI : MonoBehaviour
 
     private void OnDestroy()
     {
-        chatManager.OnReady -= RefreshTargets;
-        chatManager.OnMessage -= AddLine;
         PlayerInfo.OnAnyInfoChanged -= RefreshTargets;
         IsTyping = false;
+
+        //photon destroys the chat manager first when the session closes
+        if (chatManager != null)
+        {
+            chatManager.OnReady -= RefreshTargets;
+            chatManager.OnMessage -= AddLine;
+        }
     }
 
     private void Update()

@@ -20,6 +20,7 @@ public class GameManager : NetworkBehaviour, IPlayerLeft, IStateAuthorityChanged
     [Networked] public TickTimer RoundTimer { get; set; }
     [Networked] public PlayerRef Winner { get; set; }
     [Networked] public int WinnerBlocks { get; set; }
+    [Networked] public NetworkBool EndedByMaster { get; set; }
 
     [Networked, OnChangedRender(nameof(RoundOverChanged))]
     public NetworkBool RoundOver { get; set; }
@@ -44,6 +45,8 @@ public class GameManager : NetworkBehaviour, IPlayerLeft, IStateAuthorityChanged
 
     public override void Despawned(NetworkRunner runner, bool hasState)
     {
+        //the session is closing, the ui should stop reading from us
+        IsReady = false;
         if (Instance == this)
         {
             Instance = null;
@@ -72,6 +75,18 @@ public class GameManager : NetworkBehaviour, IPlayerLeft, IStateAuthorityChanged
         {
             EndRound();
         }
+    }
+
+    //only the master can end the game early, it ends the round so everyone gets the end menu
+    public void EndGameByMaster()
+    {
+        if (!HasStateAuthority || RoundOver)
+        {
+            return;
+        }
+
+        EndedByMaster = true;
+        EndRound();
     }
 
     //the player with the most blocks left wins, if the top score is shared its a draw
