@@ -9,21 +9,116 @@ public class GameManager : NetworkBehaviour, IPlayerLeft, IStateAuthorityChanged
 
     [SerializeField] private PlayerCharacter characterPrefab;
     [SerializeField] private Transform[] spawnPoints;
+    [SerializeField] private float roundLength = 60f;
 
     //which player took each character, PlayerRef.None means its free
     [Networked, Capacity(CharacterCount), OnChangedRender(nameof(TakenChanged))]
     public NetworkArray<PlayerRef> TakenBy => default;
 
+    //round state, only the master changes these and everyone reads them
+    [Networked] public NetworkBool RoundStarted { get; set; }
+    [Networked] public TickTimer RoundTimer { get; set; }
+    [Networked] public PlayerRef Winner { get; set; }
+    [Networked] public int WinnerBlocks { get; set; }
+
+    [Networked, OnChangedRender(nameof(RoundOverChanged))]
+    public NetworkBool RoundOver { get; set; }
+
+    //the characters are prefabs so they cant reference the scene, they reach the game manager through this
+    public static GameManager Instance { get; private set; }
+
     public bool IsReady { get; private set; }
+    public float RoundTimeLeft => RoundTimer.RemainingTime(Runner) ?? 0f;
 
     public event Action OnTakenChanged;
+    public event Action OnRoundOver;
     public event Action<int> OnCharacterApproved;
     public event Action<int> OnCharacterDenied;
 
     public override void Spawned()
     {
+        Instance = this;
         IsReady = true;
         OnTakenChanged?.Invoke();
+    }
+
+    public override void Despawned(NetworkRunner runner, bool hasState)
+    {
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+    }
+
+    //the master runs the round, it starts when everyone picked a character
+    public override void FixedUpdateNetwork()
+    {
+        if (!HasStateAuthority || RoundOver)
+        {
+            return;
+        }
+
+        if (!RoundStarted)
+        {
+            if (EveryoneHasCharacter())
+            {
+                RoundStarted = true;
+                RoundTimer = TickTimer.CreateFromSeconds(Runner, roundLength);
+            }
+            return;
+        }
+
+        if (RoundTimer.Expired(Runner))
+        {
+            EndRound();
+        }
+    }
+
+    //the player with the most blocks left wins, if the top score is shared its a draw
+    private void EndRound()
+    {
+        PlayerRef bestPlayer = PlayerRef.None;
+        int bestCount = -1;
+        bool isDraw = false;
+
+        foreach (PlayerRef player in Runner.ActivePlayers)
+        {
+            int count = Block.CountOwnedBy(player);
+            if (count > bestCount)
+            {
+                bestPlayer = player;
+                bestCount = count;
+                isDraw = false;
+            }
+            else if (count == bestCount)
+            {
+                isDraw = true;
+            }
+        }
+
+        Winner = isDraw ? PlayerRef.None : bestPlayer;
+        WinnerBlocks = bestCount;
+        RoundOver = true;
+    }
+
+    private bool EveryoneHasCharacter()
+    {
+        foreach (PlayerRef player in Runner.ActivePlayers)
+        {
+            if (!HasCharacter(player))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void RoundOverChanged()
+    {
+        if (RoundOver)
+        {
+            OnRoundOver?.Invoke();
+        }
     }
 
     public void RequestCharacter(int index)

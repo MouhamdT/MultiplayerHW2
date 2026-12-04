@@ -57,7 +57,7 @@ public class PlayerCharacter : NetworkBehaviour
     //space places a block, f shoots a projectile, both in front of us
     private void Update()
     {
-        if (!isSpawned || !HasStateAuthority || ChatUI.IsTyping)
+        if (!isSpawned || !HasStateAuthority || ChatUI.IsTyping || IsRoundOver())
         {
             return;
         }
@@ -90,7 +90,7 @@ public class PlayerCharacter : NetworkBehaviour
     public override void FixedUpdateNetwork()
     {
         //only the owner moves his character, everyone else gets it from the NetworkTransform
-        if (!HasStateAuthority || ChatUI.IsTyping)
+        if (!HasStateAuthority || ChatUI.IsTyping || IsRoundOver())
         {
             return;
         }
@@ -129,6 +129,12 @@ public class PlayerCharacter : NetworkBehaviour
         //keep the name straight and above the head even when the character rotates
         nameLabel.transform.rotation = Quaternion.identity;
         nameLabel.transform.position = transform.position + Vector3.up * labelHeight;
+    }
+
+    //nobody moves, builds or shoots after the round ended
+    private bool IsRoundOver()
+    {
+        return GameManager.Instance != null && GameManager.Instance.RoundOver;
     }
 
     private void CharacterChanged()
