@@ -27,18 +27,64 @@ public class PlayerCharacter : NetworkBehaviour
     [SerializeField] private Vector2 arenaHalfSize = new Vector2(8.5f, 4.5f);
     [SerializeField] private float labelHeight = 1.6f;
 
+    [Header("Spawning")]
+    [SerializeField] private Block blockPrefab;
+    [SerializeField] private Projectile projectilePrefab;
+    [SerializeField] private float spawnDistance = 1.5f;
+    [SerializeField] private int maxBlocks = 5;
+    [SerializeField] private float blockSpacing = 1f;
+    [SerializeField] private float shootCooldown = 0.3f;
+
     [Networked, OnChangedRender(nameof(CharacterChanged))]
     public int CharacterIndex { get; set; }
 
+    private bool isSpawned;
+    private float nextShootTime;
+
     public override void Spawned()
     {
+        isSpawned = true;
         UpdateLook();
         PlayerInfo.OnAnyInfoChanged += UpdateLook;
     }
 
     public override void Despawned(NetworkRunner runner, bool hasState)
     {
+        isSpawned = false;
         PlayerInfo.OnAnyInfoChanged -= UpdateLook;
+    }
+
+    //space places a block, f shoots a projectile, both in front of us
+    private void Update()
+    {
+        if (!isSpawned || !HasStateAuthority || ChatUI.IsTyping)
+        {
+            return;
+        }
+
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard == null)
+        {
+            return;
+        }
+
+        Vector3 spawnPosition = transform.position + transform.up * spawnDistance;
+
+        //each player has a limited amount of blocks and they cant be stacked on each other
+        if (keyboard.spaceKey.wasPressedThisFrame
+            && Block.CountOwnedBy(Object.StateAuthority) < maxBlocks
+            && Block.IsSpotFree(spawnPosition, blockSpacing))
+        {
+            Block block = Runner.Spawn(blockPrefab, spawnPosition, Quaternion.identity);
+            block.ColorIndex = CharacterIndex;
+        }
+
+        //small cooldown so the player cant spam projectiles
+        if (keyboard.fKey.wasPressedThisFrame && Time.time >= nextShootTime)
+        {
+            nextShootTime = Time.time + shootCooldown;
+            Runner.Spawn(projectilePrefab, spawnPosition, transform.rotation);
+        }
     }
 
     public override void FixedUpdateNetwork()

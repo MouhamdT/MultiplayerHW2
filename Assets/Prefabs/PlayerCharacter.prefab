@@ -116,6 +116,10 @@ MonoBehaviour:
   moveSpeed: 5
   turnSpeed: 720
   arenaHalfSize: {x: 8.5, y: 4.5}
+  labelHeight: 1.6
+  blockPrefab: {fileID: 1105300855583964503, guid: a13458b99c90448a280f890c1084fd11, type: 3}
+  projectilePrefab: {fileID: 3131171533051830270, guid: c782ce7db55c845e481c235aeec144a4, type: 3}
+  spawnDistance: 1.5
   _CharacterIndex: 0
 --- !u!1 &2857612592744144791
 GameObject:
