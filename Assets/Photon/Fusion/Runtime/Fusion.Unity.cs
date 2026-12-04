@@ -2155,22 +2155,33 @@ namespace Fusion {
           client.Send(ackBytes);
         });
         Debug.Assert(disconnect != null);
+        //unity 6.6 throws if we register here so its done in ExecutePersistentCommands
+      }
+    }
 
-        // read persistent commands from the main instance
-        var mainInstanceCommandsFolderPath = Path.Combine(s_mainInstancePath, PersistentCommandsFolderPath);
-        Debug.Assert(Directory.Exists(mainInstanceCommandsFolderPath));
-        foreach (var file in Directory.GetFiles(mainInstanceCommandsFolderPath, "*.json")) {
-          var json = File.ReadAllText(file);
-          var message = JsonUtility.FromJson<CommandWrapper>(json);
-          FusionEditorLog.TraceMppm($"Received persistent command {message.Data}");
-          //unity 6.6 blocks RegisterCustomDependency during import so run it after the import is done
-          UnityEditor.EditorApplication.delayCall += () => {
-            message.Data.ExecuteAsync().ContinueWith(t => {
-              if (t.IsFaulted) {
-                FusionEditorLog.Error($"Error while handling persistent MPPM message {message.Data.GetType().FullName}: {t.Exception}");
-              }
-            });
-          };
+    //clones cant reimport so the hashes have to be set before the first import
+    [InitializeOnLoadMethod]
+    private static void ExecutePersistentCommands() {
+      if (Status != FusionMppmStatus.VirtualInstance) {
+        return;
+      }
+
+      // read persistent commands from the main instance
+      var mainInstanceCommandsFolderPath = Path.Combine(s_mainInstancePath, PersistentCommandsFolderPath);
+      Debug.Assert(Directory.Exists(mainInstanceCommandsFolderPath));
+      foreach (var file in Directory.GetFiles(mainInstanceCommandsFolderPath, "*.json")) {
+        var json = File.ReadAllText(file);
+        var message = JsonUtility.FromJson<CommandWrapper>(json);
+        FusionEditorLog.TraceMppm($"Received persistent command {message.Data}");
+        try {
+          message.Data.ExecuteAsync().ContinueWith(t => {
+            if (t.IsFaulted) {
+              FusionEditorLog.Error($"Error while handling persistent MPPM message {message.Data.GetType().FullName}: {t.Exception}");
+            }
+          });
+        } catch (UnityException) {
+          //still importing so try again later
+          UnityEditor.EditorApplication.delayCall += () => message.Data.ExecuteAsync();
         }
       }
     }

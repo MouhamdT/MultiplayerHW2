@@ -2,7 +2,7 @@ using System;
 using Fusion;
 using UnityEngine;
 
-//sends chat messages over the network, to everyone or to one player
+//sends chat messages to everyone or to one player
 public class ChatManager : NetworkBehaviour
 {
     [SerializeField] private GameManager gameManager;
@@ -33,7 +33,7 @@ public class ChatManager : NetworkBehaviour
     {
         RPC_SendPrivate(target, message);
 
-        //only the target gets the rpc, so we show our own copy here
+        //only the target gets the rpc so we show our own copy
         OnMessage?.Invoke($"<i>[to {PlayerInfo.GetNickname(target)}]</i> {Format(Runner.LocalPlayer, message)}", false);
     }
 
@@ -55,7 +55,7 @@ public class ChatManager : NetworkBehaviour
         return info.IsInvokeLocal ? Runner.LocalPlayer : info.Source;
     }
 
-    //the name gets the color of the players character, noparse so nobody can inject rich text tags
+    //noparse so people cant break the chat with rich text tags
     private string Format(PlayerRef sender, string message)
     {
         string color = ColorUtility.ToHtmlStringRGB(gameManager.GetPlayerColor(sender));

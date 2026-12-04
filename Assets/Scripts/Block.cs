@@ -2,15 +2,17 @@ using System.Collections.Generic;
 using Fusion;
 using UnityEngine;
 
-//a block a player placed, it gets the owners color and only other players can destroy it
+//drone that a player places, only other players can destroy it
 public class Block : NetworkBehaviour
 {
     //projectiles look through this list instead of using physics and GetComponent
     public static readonly List<Block> All = new List<Block>();
 
     [SerializeField] private SpriteRenderer visual;
+    [SerializeField] private SpriteRenderer ring;
+    [SerializeField] private Sprite[] droneSprites;
 
-    //the character index of the owner, so the block gets the same color
+    //character index of the owner for the color
     [Networked, OnChangedRender(nameof(ColorChanged))]
     public int ColorIndex { get; set; }
 
@@ -33,7 +35,7 @@ public class Block : NetworkBehaviour
         RPC_Destroy();
     }
 
-    //only the owner of an object can despawn it, so we ask him to do it
+    //only the owner can despawn it so we ask him with an rpc
     [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
     private void RPC_Destroy()
     {
@@ -42,7 +44,8 @@ public class Block : NetworkBehaviour
 
     private void ColorChanged()
     {
-        visual.color = PlayerCharacter.Colors[Mathf.Clamp(ColorIndex, 0, PlayerCharacter.Colors.Length - 1)];
+        ring.color = PlayerCharacter.Colors[Mathf.Clamp(ColorIndex, 0, PlayerCharacter.Colors.Length - 1)];
+        visual.sprite = droneSprites[ColorIndex % droneSprites.Length];
     }
 
     public static int CountOwnedBy(PlayerRef player)

@@ -103,7 +103,7 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
             return;
         }
 
-        //room names are global in photon so we put the lobby name in front, otherwise the same room name in another lobby joins the same room
+        //room names are global in photon so we add the lobby name in front
         JoinRoom($"{currentLobbyName}/{roomName}");
     }
 
@@ -145,7 +145,7 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
         SetBusy(true);
         SetStatus($"Joining lobby '{lobbyName}'...");
 
-        //clear the old list before joining, photon sends the room list right after we join
+        //clear before joining because photon sends the list right after
         ClearSessionList();
         currentRunner = Instantiate(runnerPrefab);
         currentRunner.Runner.AddCallbacks(this);
@@ -181,7 +181,7 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
             PlayerCount = MaxPlayers,
             CustomLobbyName = currentLobbyName,
             SceneManager = currentRunner.SceneManager,
-            //tell photon the room starts in this scene, it takes over the scene thats already open
+            //the room starts in this scene so photon doesnt warn
             Scene = SceneRef.FromIndex(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex)
         };
 
@@ -271,7 +271,7 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
         return count;
     }
 
-    //the real room name is "lobby/room", we only show the room part
+    //real name is lobby/room so we only show the room part
     public static string GetRoomDisplayName(string sessionName)
     {
         int slash = sessionName.IndexOf('/');
@@ -338,7 +338,7 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
 
     public void OnPlayerLeft(NetworkRunner runner, PlayerRef player)
     {
-        //refresh the list, if the master left we might be the new master so the start button shows
+        //if the master left we might be the new master so update the start button too
         if (roomPanel.activeSelf)
         {
             UpdateRoomPanel();
@@ -347,7 +347,7 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
 
     public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason)
     {
-        //only reached on unexpected shutdowns, we remove callbacks before shutting down ourselves
+        //only on unexpected shutdowns because we remove callbacks before our own shutdown
         if (currentRunner == null || runner != currentRunner.Runner)
         {
             return;

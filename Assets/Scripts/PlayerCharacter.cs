@@ -3,7 +3,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-//the character a player controls, position and rotation are synced by the NetworkTransform
+//the ship the player controls and NetworkTransform syncs it
 public class PlayerCharacter : NetworkBehaviour
 {
     public static readonly Color[] Colors =
@@ -21,6 +21,9 @@ public class PlayerCharacter : NetworkBehaviour
     };
 
     [SerializeField] private SpriteRenderer body;
+    [SerializeField] private SpriteRenderer ring;
+    //one ship per character in the same order as the buttons
+    [SerializeField] private Sprite[] shipSprites;
     [SerializeField] private TMP_Text nameLabel;
     [SerializeField] private float moveSpeed = 5f;
     [SerializeField] private float turnSpeed = 720f;
@@ -54,7 +57,7 @@ public class PlayerCharacter : NetworkBehaviour
         PlayerInfo.OnAnyInfoChanged -= UpdateLook;
     }
 
-    //space places a block, f shoots a projectile, both in front of us
+    //space places a drone and f shoots
     private void Update()
     {
         if (!isSpawned || !HasStateAuthority || ChatUI.IsTyping || IsRoundOver())
@@ -83,13 +86,14 @@ public class PlayerCharacter : NetworkBehaviour
         if (keyboard.fKey.wasPressedThisFrame && Time.time >= nextShootTime)
         {
             nextShootTime = Time.time + shootCooldown;
-            Runner.Spawn(projectilePrefab, spawnPosition, transform.rotation);
+            Projectile projectile = Runner.Spawn(projectilePrefab, spawnPosition, transform.rotation);
+            projectile.ColorIndex = CharacterIndex;
         }
     }
 
     public override void FixedUpdateNetwork()
     {
-        //only the owner moves his character, everyone else gets it from the NetworkTransform
+        //only the owner moves it and the others get it from the NetworkTransform
         if (!HasStateAuthority || ChatUI.IsTyping || IsRoundOver())
         {
             return;
@@ -118,7 +122,7 @@ public class PlayerCharacter : NetworkBehaviour
         position.y = Mathf.Clamp(position.y, -arenaHalfSize.y, arenaHalfSize.y);
         transform.position = position;
 
-        //face the way we move, the sprite points up so we take 90 off
+        //turn to where we move and -90 because the sprite points up
         float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90f;
         Quaternion target = Quaternion.Euler(0f, 0f, angle);
         transform.rotation = Quaternion.RotateTowards(transform.rotation, target, turnSpeed * Runner.DeltaTime);
@@ -126,12 +130,12 @@ public class PlayerCharacter : NetworkBehaviour
 
     private void LateUpdate()
     {
-        //keep the name straight and above the head even when the character rotates
+        //keep the name straight above the ship
         nameLabel.transform.rotation = Quaternion.identity;
         nameLabel.transform.position = transform.position + Vector3.up * labelHeight;
     }
 
-    //nobody moves, builds or shoots after the round ended
+    //nothing works after the round ended
     private bool IsRoundOver()
     {
         return GameManager.Instance != null && GameManager.Instance.RoundOver;
@@ -144,9 +148,10 @@ public class PlayerCharacter : NetworkBehaviour
 
     private void UpdateLook()
     {
-        //the name gets the same unique color as the body
+        //ring and name show the players color
         Color color = Colors[Mathf.Clamp(CharacterIndex, 0, Colors.Length - 1)];
-        body.color = color;
+        body.sprite = shipSprites[Mathf.Clamp(CharacterIndex, 0, shipSprites.Length - 1)];
+        ring.color = color;
         nameLabel.color = color;
         nameLabel.text = PlayerInfo.GetNickname(Object.StateAuthority);
     }

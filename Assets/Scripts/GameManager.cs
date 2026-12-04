@@ -2,7 +2,7 @@ using System;
 using Fusion;
 using UnityEngine;
 
-//lives in the game scene, the master client owns it and decides who gets which character
+//the master owns it and decides who gets which character
 public class GameManager : NetworkBehaviour, IPlayerLeft, IStateAuthorityChanged
 {
     public const int CharacterCount = 10;
@@ -11,11 +11,11 @@ public class GameManager : NetworkBehaviour, IPlayerLeft, IStateAuthorityChanged
     [SerializeField] private Transform[] spawnPoints;
     [SerializeField] private float roundLength = 60f;
 
-    //which player took each character, PlayerRef.None means its free
+    //who took each character and PlayerRef.None means free
     [Networked, Capacity(CharacterCount), OnChangedRender(nameof(TakenChanged))]
     public NetworkArray<PlayerRef> TakenBy => default;
 
-    //round state, only the master changes these and everyone reads them
+    //round state that only the master changes
     [Networked] public NetworkBool RoundStarted { get; set; }
     [Networked] public TickTimer RoundTimer { get; set; }
     [Networked] public PlayerRef Winner { get; set; }
@@ -25,7 +25,7 @@ public class GameManager : NetworkBehaviour, IPlayerLeft, IStateAuthorityChanged
     [Networked, OnChangedRender(nameof(RoundOverChanged))]
     public NetworkBool RoundOver { get; set; }
 
-    //the characters are prefabs so they cant reference the scene, they reach the game manager through this
+    //prefabs cant reference the scene so the ships use this
     public static GameManager Instance { get; private set; }
 
     public bool IsReady { get; private set; }
@@ -45,7 +45,7 @@ public class GameManager : NetworkBehaviour, IPlayerLeft, IStateAuthorityChanged
 
     public override void Despawned(NetworkRunner runner, bool hasState)
     {
-        //the session is closing, the ui should stop reading from us
+        //session is closing so the ui stops reading from us
         IsReady = false;
         if (Instance == this)
         {
@@ -53,7 +53,7 @@ public class GameManager : NetworkBehaviour, IPlayerLeft, IStateAuthorityChanged
         }
     }
 
-    //the master runs the round, it starts when everyone picked a character
+    //master runs the round and starts it when everyone picked
     public override void FixedUpdateNetwork()
     {
         if (!HasStateAuthority || RoundOver)
@@ -77,7 +77,7 @@ public class GameManager : NetworkBehaviour, IPlayerLeft, IStateAuthorityChanged
         }
     }
 
-    //only the master can end the game early, it ends the round so everyone gets the end menu
+    //only for the master so everyone gets the end menu
     public void EndGameByMaster()
     {
         if (!HasStateAuthority || RoundOver)
@@ -89,7 +89,7 @@ public class GameManager : NetworkBehaviour, IPlayerLeft, IStateAuthorityChanged
         EndRound();
     }
 
-    //the player with the most blocks left wins, if the top score is shared its a draw
+    //most drones left wins and a shared top score is a draw
     private void EndRound()
     {
         PlayerRef bestPlayer = PlayerRef.None;
@@ -153,7 +153,7 @@ public class GameManager : NetworkBehaviour, IPlayerLeft, IStateAuthorityChanged
         return false;
     }
 
-    //each character has its own color so the color is unique per player, white if he didnt pick yet
+    //white if he didnt pick a character yet
     public Color GetPlayerColor(PlayerRef player)
     {
         if (IsReady)
@@ -208,7 +208,7 @@ public class GameManager : NetworkBehaviour, IPlayerLeft, IStateAuthorityChanged
         ReleaseMissingPlayers();
     }
 
-    //if the master left we are the new master, so clean up after him
+    //if the master left we are the new master so clean up after him
     public void StateAuthorityChanged()
     {
         ReleaseMissingPlayers();

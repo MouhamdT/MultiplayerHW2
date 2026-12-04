@@ -112,6 +112,14 @@ MonoBehaviour:
   speed: 10
   lifetime: 2
   hitRadius: 0.6
+  visual: {fileID: 4016167525936115008}
+  missileSprites:
+  - {fileID: 21300000, guid: 43808eeee762cd74090d37c2c1c01d05, type: 3}
+  - {fileID: 21300000, guid: e7b7b83ffe5aa6446a3cf72bc1b73ca6, type: 3}
+  - {fileID: 21300000, guid: 58dd49b4868d6e44f83c052f758a70f6, type: 3}
+  - {fileID: 21300000, guid: 0f35f8365c619534db80c6c77a4e8691, type: 3}
+  - {fileID: 21300000, guid: df80e47a9d8d43c46a8fb1949e56d3f2, type: 3}
+  _ColorIndex: 0
 --- !u!1 &9185410242845241150
 GameObject:
   m_ObjectHideFlags: 0
@@ -139,7 +147,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.3, y: 0.3, z: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1124043905768345610}
@@ -191,10 +199,10 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: -1
+  m_SortingOrder: 1
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 7d7591d0bbfe44d0e9e7d21b858634b3, type: 3}
-  m_Color: {r: 1, g: 0.95, b: 0.5, a: 1}
+  m_Sprite: {fileID: 21300000, guid: 43808eeee762cd74090d37c2c1c01d05, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0

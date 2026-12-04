@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Fusion;
 
-//every player spawns one of these when joining a room, it holds the nickname for everyone to see
+//each player spawns one when joining a room so everyone can see his nickname
 public class PlayerInfo : NetworkBehaviour
 {
     public static readonly List<PlayerInfo> All = new List<PlayerInfo>();

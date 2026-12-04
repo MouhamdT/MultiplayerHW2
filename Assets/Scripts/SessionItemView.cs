@@ -4,7 +4,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-//one row in the room list, shows the room and joins it on click
+//one row in the room list
 public class SessionItemView : MonoBehaviour
 {
     [SerializeField] private TMP_Text nameText;

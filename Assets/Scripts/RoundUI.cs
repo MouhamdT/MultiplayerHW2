@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-//shows the round timer, the master only end game button, and the end menu with the winner
+//round timer and end game button and the end menu
 public class RoundUI : MonoBehaviour
 {
     [SerializeField] private GameManager gameManager;
@@ -48,7 +48,7 @@ public class RoundUI : MonoBehaviour
             return;
         }
 
-        //only the master sees the end game button, and the next master gets it if he leaves
+        //only the master sees the end game button
         bool isMaster = gameManager.Runner.IsSharedModeMasterClient;
         if (endGameButton.gameObject.activeSelf != isMaster)
         {
@@ -65,7 +65,7 @@ public class RoundUI : MonoBehaviour
             return;
         }
 
-        //only touch the text when the second changes, not every frame
+        //update the text only when the second changes
         int seconds = Mathf.CeilToInt(gameManager.RoundTimeLeft);
         if (seconds != lastShownSeconds)
         {

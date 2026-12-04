@@ -4,7 +4,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-//the chat box, shows the messages and lets the player pick who to send to
+//chat box that shows messages and picks who to send to
 public class ChatUI : MonoBehaviour
 {
     private const int MaxLines = 30;
@@ -25,7 +25,7 @@ public class ChatUI : MonoBehaviour
     [SerializeField] private TMP_Text privatePopupText;
     [SerializeField] private float popupTime = 4f;
 
-    //same order as the dropdown options, the first one is everyone
+    //same order as the dropdown and the first one is everyone
     private readonly List<PlayerRef> targets = new List<PlayerRef>();
     private readonly Queue<TMP_Text> lines = new Queue<TMP_Text>();
     private float popupTimer;
