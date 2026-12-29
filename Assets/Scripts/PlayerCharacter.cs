@@ -42,7 +42,9 @@ public class PlayerCharacter : NetworkBehaviour
     public int CharacterIndex { get; set; }
 
     private bool isSpawned;
-    private float nextShootTime;
+    private bool pressedBlock;
+    private bool pressedShoot;
+    private TickTimer shootTimer;
 
     public override void Spawned()
     {
@@ -58,6 +60,7 @@ public class PlayerCharacter : NetworkBehaviour
     }
 
     //space places a drone and f shoots
+    //only saves the key press here because spawning has to happen on the network tick
     private void Update()
     {
         if (!isSpawned || !HasStateAuthority || ChatUI.IsTyping || IsRoundOver())
@@ -71,34 +74,74 @@ public class PlayerCharacter : NetworkBehaviour
             return;
         }
 
-        Vector3 spawnPosition = transform.position + transform.up * spawnDistance;
-
-        //each player has a limited amount of blocks and they cant be stacked on each other
-        if (keyboard.spaceKey.wasPressedThisFrame
-            && Block.CountOwnedBy(Object.StateAuthority) < maxBlocks
-            && Block.IsSpotFree(spawnPosition, blockSpacing))
+        //never set back to false here or we lose a press when no tick ran this frame
+        if (keyboard.spaceKey.wasPressedThisFrame)
         {
-            Block block = Runner.Spawn(blockPrefab, spawnPosition, Quaternion.identity);
-            block.ColorIndex = CharacterIndex;
+            pressedBlock = true;
         }
-
-        //small cooldown so the player cant spam projectiles
-        if (keyboard.fKey.wasPressedThisFrame && Time.time >= nextShootTime)
+        if (keyboard.fKey.wasPressedThisFrame)
         {
-            nextShootTime = Time.time + shootCooldown;
-            Projectile projectile = Runner.Spawn(projectilePrefab, spawnPosition, transform.rotation);
-            projectile.ColorIndex = CharacterIndex;
+            pressedShoot = true;
         }
     }
 
     public override void FixedUpdateNetwork()
     {
-        //only the owner moves it and the others get it from the NetworkTransform
+        //only the owner controls it and the others get it from the network
         if (!HasStateAuthority || ChatUI.IsTyping || IsRoundOver())
         {
             return;
         }
 
+        if (pressedBlock)
+        {
+            pressedBlock = false;
+            PlaceBlock();
+        }
+
+        if (pressedShoot)
+        {
+            pressedShoot = false;
+            Shoot();
+        }
+
+        Move();
+    }
+
+    //each player has a limited amount of blocks and they cant be stacked on each other
+    private void PlaceBlock()
+    {
+        Vector3 spawnPosition = GetSpawnPosition();
+        if (Block.CountOwnedBy(Object.StateAuthority) >= maxBlocks || !Block.IsSpotFree(spawnPosition, blockSpacing))
+        {
+            return;
+        }
+
+        Block block = Runner.Spawn(blockPrefab, spawnPosition, Quaternion.identity);
+        block.ColorIndex = CharacterIndex;
+    }
+
+    //small cooldown so the player cant spam projectiles
+    private void Shoot()
+    {
+        if (!shootTimer.ExpiredOrNotRunning(Runner))
+        {
+            return;
+        }
+
+        shootTimer = TickTimer.CreateFromSeconds(Runner, shootCooldown);
+        Projectile projectile = Runner.Spawn(projectilePrefab, GetSpawnPosition(), transform.rotation);
+        projectile.ColorIndex = CharacterIndex;
+    }
+
+    //a bit in front of the ship
+    private Vector3 GetSpawnPosition()
+    {
+        return transform.position + transform.up * spawnDistance;
+    }
+
+    private void Move()
+    {
         Keyboard keyboard = Keyboard.current;
         if (keyboard == null)
         {

@@ -10,6 +10,8 @@ public class GameManager : NetworkBehaviour, IPlayerLeft, IStateAuthorityChanged
     [SerializeField] private PlayerCharacter characterPrefab;
     [SerializeField] private Transform[] spawnPoints;
     [SerializeField] private float roundLength = 60f;
+    //same order as MatchMap
+    [SerializeField] private GameObject[] maps;
 
     //who took each character and PlayerRef.None means free
     [Networked, Capacity(CharacterCount), OnChangedRender(nameof(TakenChanged))]
@@ -40,7 +42,18 @@ public class GameManager : NetworkBehaviour, IPlayerLeft, IStateAuthorityChanged
     {
         Instance = this;
         IsReady = true;
+        ShowMap();
         OnTakenChanged?.Invoke();
+    }
+
+    //everyone reads the same map from the room so there is nothing to sync
+    private void ShowMap()
+    {
+        int pickedMap = (int)MatchSettings.GetMap(Runner.SessionInfo);
+        for (int i = 0; i < maps.Length; i++)
+        {
+            maps[i].SetActive(i == pickedMap);
+        }
     }
 
     public override void Despawned(NetworkRunner runner, bool hasState)

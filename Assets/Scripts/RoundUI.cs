@@ -28,7 +28,7 @@ public class RoundUI : MonoBehaviour
         timerText.text = string.Empty;
 
         endGameButton.onClick.AddListener(gameManager.EndGameByMaster);
-        mainMenuButton.onClick.AddListener(BackToMainMenu);
+        mainMenuButton.onClick.AddListener(BackToLobby);
         gameManager.OnRoundOver += ShowResult;
     }
 
@@ -93,8 +93,8 @@ public class RoundUI : MonoBehaviour
         resultText.text = $"<color=#{color}>{winnerName}</color> wins with {gameManager.WinnerBlocks} blocks!";
     }
 
-    //close our session and go back to the main menu
-    private async void BackToMainMenu()
+    //close our session and the lobby manager joins the same lobby again
+    private async void BackToLobby()
     {
         mainMenuButton.interactable = false;
         await gameManager.Runner.Shutdown();

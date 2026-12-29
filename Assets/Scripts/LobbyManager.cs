@@ -34,18 +34,30 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
     [SerializeField] private Transform sessionListContent;
     [SerializeField] private SessionItemView sessionItemPrefab;
     [SerializeField] private TMP_InputField roomNameInput;
+    [SerializeField] private Toggle hideRoomToggle;
     [SerializeField] private Button createRoomButton;
     [SerializeField] private Button leaveLobbyButton;
 
+    [Header("Find Match")]
+    [SerializeField] private MatchFinder matchFinder;
+    [SerializeField] private TMP_Dropdown modeDropdown;
+    [SerializeField] private TMP_Dropdown mapDropdown;
+    [SerializeField] private Button findMatchButton;
+    [SerializeField] private TMP_Text findMatchButtonText;
+
     [Header("Room Panel")]
     [SerializeField] private TMP_Text roomTitleText;
+    [SerializeField] private TMP_Text roomInfoText;
     [SerializeField] private TMP_Text playerListText;
     [SerializeField] private Button startGameButton;
     [SerializeField] private Button leaveRoomButton;
 
+    //static so they survive the game scene and we can go back to the same lobby
+    private static string currentLobbyName;
+    private static string nickname;
+
     private RunnerReferences currentRunner;
-    private string currentLobbyName;
-    private string nickname;
+    private bool isBusy;
     private readonly List<SessionItemView> sessionItems = new List<SessionItemView>();
 
     //put the buttons and start on the main menu
@@ -56,10 +68,41 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
         leaveLobbyButton.onClick.AddListener(OnLeaveLobbyClicked);
         startGameButton.onClick.AddListener(OnStartGameClicked);
         leaveRoomButton.onClick.AddListener(OnLeaveRoomClicked);
+        findMatchButton.onClick.AddListener(OnFindMatchClicked);
         PlayerInfo.OnAnyInfoChanged += OnPlayerInfoChanged;
+
+        matchFinder.OnRoomFound += OnMatchFound;
+        matchFinder.OnMapFilterDropped += OnMapFilterDropped;
+        matchFinder.OnNothingFound += OnNoMatchFound;
+
+        modeDropdown.ClearOptions();
+        modeDropdown.AddOptions(MatchSettings.ModeNames);
+        mapDropdown.ClearOptions();
+        mapDropdown.AddOptions(MatchSettings.MapNames);
 
         SetStatus(string.Empty);
         ShowPanel(menuPanel);
+    }
+
+    //after a match we already have a lobby so join it again
+    private async void Start()
+    {
+        if (string.IsNullOrEmpty(currentLobbyName))
+        {
+            return;
+        }
+
+        nicknameInput.text = nickname;
+        lobbyNameInput.text = currentLobbyName;
+        await JoinLobby(currentLobbyName);
+    }
+
+    //the editor keeps static values between plays so clear them
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ClearSavedLobby()
+    {
+        currentLobbyName = null;
+        nickname = null;
     }
 
     private void OnDestroy()
@@ -104,7 +147,39 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
         }
 
         //room names are global in photon so we add the lobby name in front
-        JoinRoom($"{currentLobbyName}/{roomName}");
+        JoinRoom($"{currentLobbyName}/{roomName}", !hideRoomToggle.isOn);
+    }
+
+    //same button starts and cancels the search
+    private void OnFindMatchClicked()
+    {
+        if (matchFinder.IsSearching)
+        {
+            matchFinder.StopSearch();
+            SetStatus(string.Empty);
+        }
+        else
+        {
+            SetStatus($"Searching for {modeDropdown.captionText.text} on {mapDropdown.captionText.text}...");
+            matchFinder.StartSearch((MatchMode)modeDropdown.value, (MatchMap)mapDropdown.value);
+        }
+        RefreshButtons();
+    }
+
+    private void OnMatchFound(string roomName)
+    {
+        JoinRoom(roomName, true);
+    }
+
+    private void OnMapFilterDropped()
+    {
+        SetStatus($"No room on {mapDropdown.captionText.text}, searching for {modeDropdown.captionText.text} on any map...");
+    }
+
+    //nobody is waiting so open a room that others can find
+    private void OnNoMatchFound()
+    {
+        JoinRoom($"{currentLobbyName}/{nickname} {UnityEngine.Random.Range(100, 1000)}", true);
     }
 
     private async void OnLeaveLobbyClicked()
@@ -128,6 +203,8 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
             return;
         }
 
+        //close the room first so nobody can join in the middle of the game
+        runner.SessionInfo.IsOpen = false;
         runner.LoadScene(SceneRef.FromIndex(gameSceneBuildIndex));
     }
 
@@ -169,8 +246,9 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
     }
 
     //create a room if it doesnt exist otherwise it joins the room
-    private async void JoinRoom(string roomName)
+    private async void JoinRoom(string roomName, bool isVisible)
     {
+        matchFinder.StopSearch();
         SetBusy(true);
         SetStatus($"Joining room '{GetRoomDisplayName(roomName)}'...");
 
@@ -180,6 +258,9 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
             SessionName = roomName,
             PlayerCount = MaxPlayers,
             CustomLobbyName = currentLobbyName,
+            //these two only matter when we create the room, hidden rooms are joined by typing the name
+            IsVisible = isVisible,
+            SessionProperties = MatchSettings.CreateProperties((MatchMode)modeDropdown.value, (MatchMap)mapDropdown.value),
             SceneManager = currentRunner.SceneManager,
             //the room starts in this scene so photon doesnt warn
             Scene = SceneRef.FromIndex(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex)
@@ -190,7 +271,7 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
         if (!result.Ok)
         {
             //failed StartGame shuts the runner down so go back to the lobby with a new one
-            string error = $"Failed to join room: {result.ShutdownReason}";
+            string error = GetJoinError(result.ShutdownReason);
             await ShutdownRunner();
             await JoinLobby(currentLobbyName);
             SetStatus(error);
@@ -223,8 +304,22 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
         ShowPanel(roomPanel);
     }
 
+    private string GetJoinError(ShutdownReason reason)
+    {
+        switch (reason)
+        {
+            case ShutdownReason.GameClosed:
+                return "The game in this room already started";
+            case ShutdownReason.GameIsFull:
+                return "This room is full";
+            default:
+                return $"Failed to join room: {reason}";
+        }
+    }
+
     private async Task ShutdownRunner()
     {
+        matchFinder.Clear();
         if (currentRunner == null)
         {
             return;
@@ -257,6 +352,7 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
         }
 
         roomTitleText.text = $"Room: {GetRoomDisplayName(runner.SessionInfo.Name)} ({playerCount}/{MaxPlayers})";
+        roomInfoText.text = MatchSettings.GetDescription(runner.SessionInfo);
         playerListText.text = players.ToString();
         startGameButton.gameObject.SetActive(runner.IsSharedModeMasterClient);
     }
@@ -304,11 +400,25 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
 
     private void SetBusy(bool busy)
     {
-        joinLobbyButton.interactable = !busy;
-        createRoomButton.interactable = !busy;
-        leaveLobbyButton.interactable = !busy;
-        startGameButton.interactable = !busy;
-        leaveRoomButton.interactable = !busy;
+        isBusy = busy;
+        RefreshButtons();
+    }
+
+    private void RefreshButtons()
+    {
+        bool isSearching = matchFinder.IsSearching;
+
+        joinLobbyButton.interactable = !isBusy;
+        leaveLobbyButton.interactable = !isBusy;
+        startGameButton.interactable = !isBusy;
+        leaveRoomButton.interactable = !isBusy;
+        findMatchButton.interactable = !isBusy;
+        findMatchButtonText.text = isSearching ? "Cancel" : "Find Match";
+
+        //cant change the filters in the middle of a search
+        createRoomButton.interactable = !isBusy && !isSearching;
+        modeDropdown.interactable = !isBusy && !isSearching;
+        mapDropdown.interactable = !isBusy && !isSearching;
     }
 
     private void SetStatus(string message)
@@ -323,9 +433,10 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
         foreach (SessionInfo session in sessionList)
         {
             SessionItemView item = Instantiate(sessionItemPrefab, sessionListContent);
-            item.Setup(session, JoinRoom);
+            item.Setup(session, roomName => JoinRoom(roomName, true));
             sessionItems.Add(item);
         }
+        matchFinder.SetSessions(sessionList);
     }
 
     public void OnPlayerJoined(NetworkRunner runner, PlayerRef player)
@@ -354,6 +465,7 @@ public class LobbyManager : MonoBehaviour, INetworkRunnerCallbacks
         }
 
         currentRunner = null;
+        matchFinder.Clear();
         ClearSessionList();
         SetBusy(false);
         ShowPanel(menuPanel);
