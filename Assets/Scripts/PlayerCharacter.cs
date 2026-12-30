@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Fusion;
 using TMPro;
 using UnityEngine;
@@ -20,6 +21,9 @@ public class PlayerCharacter : NetworkBehaviour
         new Color(0.85f, 0.85f, 0.85f)  //white
     };
 
+    //missiles look through this list instead of using GetComponent
+    public static readonly List<PlayerCharacter> All = new List<PlayerCharacter>();
+
     [SerializeField] private SpriteRenderer body;
     [SerializeField] private SpriteRenderer ring;
     //one ship per character in the same order as the buttons
@@ -38,24 +42,51 @@ public class PlayerCharacter : NetworkBehaviour
     [SerializeField] private float blockSpacing = 1f;
     [SerializeField] private float shootCooldown = 0.3f;
 
+    [Header("Health")]
+    [SerializeField] private int maxHp = 5;
+    //ship size plus some extra for the network delay
+    [SerializeField] private float maxHitDistance = 3.5f;
+    [SerializeField] private Collider2D hitCollider;
+    [SerializeField] private NetworkTransform networkTransform;
+    [SerializeField] private Transform hpBar;
+    [SerializeField] private Transform hpFill;
+    [SerializeField] private float hpBarHeight = 0.98f;
+
     [Networked, OnChangedRender(nameof(CharacterChanged))]
     public int CharacterIndex { get; set; }
+
+    [Networked, OnChangedRender(nameof(HpChanged))]
+    public int Hp { get; set; }
+
+    //in shared mode the state authority is the player who controls the ship
+    public PlayerRef Owner => Object.StateAuthority;
 
     private bool isSpawned;
     private bool pressedBlock;
     private bool pressedShoot;
     private TickTimer shootTimer;
+    private Vector3 startPosition;
 
     public override void Spawned()
     {
         isSpawned = true;
+        All.Add(this);
+        startPosition = transform.position;
+
+        if (HasStateAuthority)
+        {
+            Hp = maxHp;
+        }
+
         UpdateLook();
+        HpChanged();
         PlayerInfo.OnAnyInfoChanged += UpdateLook;
     }
 
     public override void Despawned(NetworkRunner runner, bool hasState)
     {
         isSpawned = false;
+        All.Remove(this);
         PlayerInfo.OnAnyInfoChanged -= UpdateLook;
     }
 
@@ -171,11 +202,63 @@ public class PlayerCharacter : NetworkBehaviour
         transform.rotation = Quaternion.RotateTowards(transform.rotation, target, turnSpeed * Runner.DeltaTime);
     }
 
+    public static PlayerCharacter FindByCollider(Collider2D other)
+    {
+        foreach (PlayerCharacter ship in All)
+        {
+            if (ship.hitCollider == other)
+            {
+                return ship;
+            }
+        }
+        return null;
+    }
+
+    public void RequestHit(Vector3 hitPosition)
+    {
+        RPC_TakeHit(hitPosition);
+    }
+
+    //the shooter asks and only the owner of the ship changes his own hp
+    [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+    private void RPC_TakeHit(Vector3 hitPosition, RpcInfo info = default)
+    {
+        //checked on our own computer so nobody can hit us from far away
+        bool isTooFar = Vector2.Distance(hitPosition, transform.position) > maxHitDistance;
+
+        //invoke local means we sent it to ourselves
+        if (isTooFar || info.IsInvokeLocal || IsRoundOver())
+        {
+            return;
+        }
+
+        Hp--;
+        if (Hp <= 0)
+        {
+            Respawn();
+        }
+    }
+
+    //back to the start with full hp
+    private void Respawn()
+    {
+        Hp = maxHp;
+        networkTransform.Teleport(startPosition);
+    }
+
+    //runs for everyone when the synced hp changes
+    private void HpChanged()
+    {
+        hpFill.localScale = new Vector3((float)Hp / maxHp, 1f, 1f);
+    }
+
     private void LateUpdate()
     {
-        //keep the name straight above the ship
+        //keep the name and the hp bar straight above the ship
         nameLabel.transform.rotation = Quaternion.identity;
         nameLabel.transform.position = transform.position + Vector3.up * labelHeight;
+        hpBar.rotation = Quaternion.identity;
+        hpBar.position = transform.position + Vector3.up * hpBarHeight;
     }
 
     //nothing works after the round ended
